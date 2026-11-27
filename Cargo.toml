@@ -1,6 +1,6 @@
 [package]
 name = "smart-finance-tracker"
-version = "0.5.9"
+version = "0.5.10"
 edition = "2021"
 description = "A minimal desktop personal finance and investment tracker"
 license = "MIT"
