@@ -1,0 +1,17 @@
+[package]
+name = "smart-finance-tracker"
+version = "0.5.7"
+edition = "2021"
+description = "A minimal desktop personal finance and investment tracker"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
