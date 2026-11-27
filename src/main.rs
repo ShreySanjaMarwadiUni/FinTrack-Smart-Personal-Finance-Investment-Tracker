@@ -57,13 +57,15 @@ async fn get_state(ctx: tauri::State<'_, AppCtx>) -> Result<Value, String> {
     let mut state = ctx.state.write().await;
     let mut updated = state.clone();
     let mut changed = false;
-    let mut seen = std::collections::HashSet::new();
-    for investment in &mut updated.investments {
-        let current = strv(investment, "id");
-        if current.trim().is_empty() || !seen.insert(current.clone()) {
-            investment["id"] = json!(id());
-            seen.insert(strv(investment, "id"));
-            changed = true;
+    for collection in [&mut updated.users, &mut updated.investments, &mut updated.custom_schemes] {
+        let mut seen = std::collections::HashSet::new();
+        for record in collection.iter_mut() {
+            let current = strv(record, "id");
+            if current.trim().is_empty() || !seen.insert(current.clone()) {
+                record["id"] = json!(id());
+                seen.insert(strv(record, "id"));
+                changed = true;
+            }
         }
     }
     if changed { persist(ctx.inner(), &updated).await?; *state = updated; }
@@ -463,6 +465,16 @@ try {
 }
 #[tauri::command]
 async fn export_state(ctx: tauri::State<'_, AppCtx>) -> Result<Value, String> { serde_json::to_value(ctx.state.read().await.clone()).map_err(|e| e.to_string()) }
+
+#[tauri::command]
+async fn reset_all_data(ctx: tauri::State<'_, AppCtx>) -> Result<Value, String> {
+    let fresh = AppState::default();
+    persist(ctx.inner(), &fresh).await?;
+    let mut state = ctx.state.write().await;
+    *state = fresh;
+    ctx.keep_active.store(false, Ordering::Relaxed);
+    Ok(json!({"ok": true}))
+}
 #[tauri::command]
 async fn export_excel_to_downloads(payload: Value) -> Result<Value, String> {
     let content = match payload.get("content").and_then(Value::as_str) {
@@ -560,13 +572,15 @@ async fn import_state(ctx: tauri::State<'_, AppCtx>, payload: Value) -> Result<V
         Ok(value) => value,
         Err(e) => return Err(format!("Invalid or incomplete backup: {e}")),
     };
-    let mut investment_ids = std::collections::HashSet::new();
-    for investment in &mut incoming.investments {
-        let current = strv(investment, "id");
-        if current.trim().is_empty() || !investment_ids.insert(current.clone()) {
-            let new_id = id();
-            investment["id"] = json!(new_id.clone());
-            investment_ids.insert(new_id);
+    for collection in [&mut incoming.users, &mut incoming.investments, &mut incoming.custom_schemes] {
+        let mut ids = std::collections::HashSet::new();
+        for record in collection.iter_mut() {
+            let current = strv(record, "id");
+            if current.trim().is_empty() || !ids.insert(current.clone()) {
+                let new_id = id();
+                record["id"] = json!(new_id.clone());
+                ids.insert(new_id);
+            }
         }
     }
     if let Err(e) = validate_import(&incoming) {
@@ -576,6 +590,8 @@ async fn import_state(ctx: tauri::State<'_, AppCtx>, payload: Value) -> Result<V
     match persist(ctx.inner(), &incoming).await {
         Ok(()) => {
             let counts = json!({"people": incoming.users.len(), "investments": incoming.investments.len(), "custom_schemes": incoming.custom_schemes.len()});
+            let keep_active = incoming.settings.get("keep_active").and_then(Value::as_bool).unwrap_or(false);
+            ctx.keep_active.store(keep_active, Ordering::Relaxed);
             *current = incoming;
             Ok(json!({"ok": true, "counts": counts}))
         },
@@ -635,6 +651,7 @@ fn main() {
             calculate,
             send_reminder,
             export_state,
+            reset_all_data,
             export_backup_to_file,
             export_excel_to_downloads,
             import_state,

@@ -146,6 +146,7 @@ test('every frontend native request maps to a command registered by Rust', () =>
     ['send_reminder', /command=['"]send_reminder['"]/],
     ['export_state', /command=['"]export_state['"]/],
     ['export_backup_to_file', /command=['"]export_backup_to_file['"]/],
+    ['reset_all_data', /command=['"]reset_all_data['"]/],
     ['export_excel_to_downloads', /command=['"]export_excel_to_downloads['"]/],
     ['import_state', /command=['"]import_state['"]/],
   ];
@@ -216,8 +217,8 @@ test('custom-scheme reminder variables are isolated to that scheme fields', () =
 
 test('investments receive persistent IDs and Excel exports the expanded investment data', () => {
   contains(app, /function ensureInvestmentIds\(\)/, 'Frontend investment ID repair is missing');
-  contains(rust, /for investment in &mut updated\.investments/, 'Rust state-load investment ID repair is missing');
-  contains(rust, /let mut investment_ids = std::collections::HashSet::new\(\);/, 'Rust import investment ID repair is missing');
+  contains(rust, /for collection in \[&mut updated\.users, &mut updated\.investments, &mut updated\.custom_schemes\]/, 'Rust state-load ID repair is missing');
+  contains(rust, /for collection in \[&mut incoming\.users, &mut incoming\.investments, &mut incoming\.custom_schemes\]/, 'Rust import ID repair is missing');
   contains(app, /Investment ID.*Person ID.*Custom scheme ID/, 'Excel investment export headers were not expanded');
   contains(app, /Custom values \(JSON\)/, 'Excel custom-value export is missing');
 });
@@ -233,4 +234,29 @@ test('v0.5.6 person creation uses a fresh persistent id and file actions are wir
 test('v0.5.6 toast notifications move into an open dialog top layer', () => {
   assert.match(app, /function toast\(msg\).*openDialog.*appendChild\(el\)/s);
   assert.match(css, /z-index:2147483647/);
+});
+
+
+test('v0.5.12 reminder scheduler checks every 10 minutes only while tray mode is active', () => {
+  contains(app, /setInterval\(\(\)=>evaluateReminders\(\)\.catch/, 'Reminder periodic scheduler is missing');
+  contains(app, /10\*60\*1000/, 'Reminder scheduler must use a 10-minute interval');
+  contains(app, /if\(state\.settings\?\.keep_active\)/, 'Reminder scheduler must depend on Keep active in tray');
+  contains(app, /if\(rule\.status==='email sent'\)continue/, 'Sent reminders must not be sent again');
+  contains(app, /status:'condition not met',sent_at:'',error:''/, 'Editing a reminder must re-arm its status');
+});
+
+test('v0.5.12 financial year is PC-date default with persistent editable start/end inputs', () => {
+  contains(html, /id="fyStart"/, 'Financial-year start input missing');
+  contains(html, /id="fyEnd"/, 'Financial-year end input missing');
+  contains(app, /selectedFY\(\)\{const saved=String\(state\.settings\?\.financial_year\|\|''\)/, 'Selected FY must read the saved setting');
+  contains(app, /end\.value=y\+1/, 'Changing FY start must update FY end');
+  contains(app, /start\.value=y-1/, 'Changing FY end must update FY start');
+});
+
+test('v0.5.12 clean all data is wired to native reset and backup import/export remain native', () => {
+  contains(html, /id="clearAllDataBtn"/, 'Clean all data button missing');
+  contains(app, /api\('\/api\/reset-all-data'/, 'Clean all data must call native reset');
+  contains(rust, /async fn reset_all_data/, 'Native reset command missing');
+  contains(rust, /export_backup_to_file/, 'Backup export command missing');
+  contains(rust, /async fn import_state/, 'Backup import command missing');
 });
