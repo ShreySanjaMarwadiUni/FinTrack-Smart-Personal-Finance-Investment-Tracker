@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use chrono::{NaiveDate, Utc, Local, Months, Datelike, Duration};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};

@@ -279,6 +279,9 @@ The application no longer starts an Axum HTTP server and no longer binds to `127
 - Excel export now includes investment ID, person ID, custom scheme ID, all core investment data, calculated current/maturity values, selected-FY interest, and every custom field/value. Custom fields with the same field ID in different custom schemes are kept in separate Excel columns.
 - Added IPC contract tests for investment-bound reminders, persistent investment IDs and expanded Excel export.
 
+## v0.5.9
+- Fixed the packaged Windows release executable so it is explicitly linked with the GUI subsystem. This prevents the extra black console window from appearing behind the FinTrack UI. The release build now applies both the Rust `windows_subsystem = "windows"` attribute and the Windows `/SUBSYSTEM:WINDOWS` linker argument.
+
 ## v0.5.7 — FinTrack visual refresh and welcome screen
 
 - Renamed the user-facing desktop application to **FinTrack** while retaining the existing Tauri identifier so existing application data remains in the same app-data location.
@@ -288,3 +291,11 @@ The application no longer starts an Axum HTTP server and no longer binds to `127
 - Redesigned the visual system with softer rounded/pill controls, lighter cards, subtle shadows, indigo/violet/mint/coral accents, improved spacing and a more polished modern desktop appearance.
 - Added a decorative FinTrack welcome composition with orbiting circles, floating information cards and concise onboarding copy while keeping the welcome screen informational rather than adding extra actions.
 - Existing People, Investments, Custom schemes, Reminders and Settings functionality remains available through the existing left navigation.
+
+
+## v0.5.9 UI changes
+- Welcome screen is shown only on initial app launch; navigating from the sidebar hides it.
+- Renamed the People navigation/page UI to Profiles.
+- Profile deletion confirms that all investments under the profile will also be deleted.
+- Removed the top FinTrack branding bar.
+- Replaced the sidebar and welcome artwork placeholder marks with the bundled `public/fintrack.ico`, copied from `icons/icon.ico`.
