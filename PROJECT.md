@@ -279,6 +279,42 @@ The application no longer starts an Axum HTTP server and no longer binds to `127
 - Excel export now includes investment ID, person ID, custom scheme ID, all core investment data, calculated current/maturity values, selected-FY interest, and every custom field/value. Custom fields with the same field ID in different custom schemes are kept in separate Excel columns.
 - Added IPC contract tests for investment-bound reminders, persistent investment IDs and expanded Excel export.
 
+
+## v0.5.11 — Reminder lifecycle, reminding text, and automatic current FY
+
+- Added a `reminding_text` field to every reminder. The sent email body is now:
+  - `Reminder: reminder name - investment name (profile name)`
+  - blank line
+  - `Matched condition: field operator value`
+  - `Date: YYYY-MM-DD`
+  - blank line
+  - the configured reminding text.
+- Reminder state is now persistent per reminder with `status`, `sent_at`, and optional `error`. Normal statuses are `condition not met`, `email sent`, and `email failed`.
+- Once a reminder email is successfully sent, the reminder is permanently suppressed from automatic re-sending until the reminder is edited and saved. It no longer resets when the condition later becomes false.
+- Editing/saving an existing reminder deliberately re-arms it: status returns to `condition not met`, the previous sent timestamp is cleared, and the next evaluation can send again if the condition matches.
+- Existing pre-v0.5.11 reminders using the older `triggered` map are migrated on load so a previously sent reminder is not accidentally sent a second time.
+- Reminder evaluation remains startup/open based. This is appropriate for a desktop finance tracker because the app cannot evaluate conditions while fully closed. A future periodic check while the app is already running can be added if near-real-time reminders become necessary, but it is not required for the current one-shot reminder model.
+- Financial year is now automatically derived from the PC's current date. The stored historical FY selection no longer overrides the current FY, so the app automatically uses April-March FY based on the system date.
+
+### Reminder rule schema
+
+```text
+ReminderRule {
+  id: String
+  name: String
+  receivers: String[]
+  reminding_text: String
+  investment_id: String
+  field_key: String
+  operator: String
+  value_type: String
+  value: String
+  status: "condition not met" | "email sent" | "email failed"
+  sent_at: String
+  error: String
+}
+```
+
 ## v0.5.10
 - Fixed the packaged Windows release executable so it is explicitly linked with the GUI subsystem. This prevents the extra black console window from appearing behind the FinTrack UI. The release build now applies both the Rust `windows_subsystem = "windows"` attribute and the Windows `/SUBSYSTEM:WINDOWS` linker argument.
 
